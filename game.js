@@ -71,7 +71,18 @@ window.SR = window.SR || {};
     if (ua && !ua.hasBeenActive) return; // vibrate is blocked (and logs an error) before the first tap
     if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { } }
   }
-  function track(o) { try { (window.dataLayer = window.dataLayer || []).push(o); } catch (e) { } }
+  // Every analytics push clears the other game keys: GTM's data layer model keeps old values, so a crop
+  // from one event would otherwise be sent again with the next. Keep in step with deploy/gtm-sprout-rush-events.json.
+  const DL_KEYS = ['crop', 'crop_tier', 'run_minutes', 'field_step', 'field_plots', 'upgrade_id', 'upgrade_level', 'perk_id',
+    'perk_level', 'mastery_level', 'combo', 'buff_id', 'away_minutes', 'setting', 'setting_value', 'stars', 'stars_total',
+    'farms_sold', 'new_player', 'crops_unlocked', 'farmhands'];
+  function track(o) {
+    try {
+      const msg = {};
+      for (const k of DL_KEYS) msg[k] = undefined;
+      (window.dataLayer = window.dataLayer || []).push(Object.assign(msg, o));
+    } catch (e) { }
+  }
   const calm = () => (state && state.settings.calm) || reducedMotion;
   const fxMul = () => (calm() ? 0.35 : 1);
   function addShake(a) { if (!calm()) shake = Math.max(shake, a); }
@@ -183,7 +194,7 @@ window.SR = window.SR || {};
       v: D.SAVE_VERSION, coins: 0, runCoins: 0, totalCoins: 0, stars: 0, starsEarned: 0,
       upg, perks, crops, selected: D.CROPS[0].id, plots: blankPlots(), buffs: [],
       settings: { sound: true, haptics: true, calm: false },
-      stats: { harvests: 0, golds: 0, taps: 0, played: 0, prestiges: 0, bestCombo: 0, bees: 0 },
+      stats: { harvests: 0, golds: 0, taps: 0, played: 0, runPlayed: 0, prestiges: 0, bestCombo: 0, bees: 0 },
       autoRate: 0, lastSave: 0,
     };
   }
@@ -760,7 +771,6 @@ window.SR = window.SR || {};
           if (c >= oc || r >= or) { dirtPuff(cx(i), cy(i), 4); sparkles(cx(i), cy(i), 3, C_CREAM); plotPop[i] = 1; }
         }
         emit('expand', { cols: d.cols, rows: d.rows });
-        track({ event: 'sr_expand', step: d.fieldStep });
         sfx('expand'); buzz(40); addShake(2);
       }
     }
@@ -814,7 +824,6 @@ window.SR = window.SR || {};
     state.crops[id].unlocked = true;
     state.selected = id;
     emit('unlock', { crop: id });
-    track({ event: 'sr_unlock', crop: id });
     sfx('unlock'); buzz([20, 40, 30]); addShake(2);
     save();
     return true;
@@ -848,6 +857,8 @@ window.SR = window.SR || {};
     const keep = derived().keepSeeds;
     state.stars += gain; state.starsEarned += gain;
     state.stats.prestiges++;
+    const runSeconds = state.stats.runPlayed || 0;
+    state.stats.runPlayed = 0;
     state.coins = 0; state.runCoins = 0;
     for (const u of D.UPGRADES) state.upg[u.id] = 0;
     D.CROPS.forEach((c, i) => { if (!keep) state.crops[c.id].unlocked = i === 0; });
@@ -859,8 +870,7 @@ window.SR = window.SR || {};
     for (const w of workers) { w.target = -1; w.st = W_PAUSE; w.t = rand(0.2, 1); w.x = L.doorX + rand(-4, 4); w.y = L.doorY; }
     onDerivedChange(false);
     seedStarter();
-    emit('prestige', { stars: gain });
-    track({ event: 'sr_prestige', stars: gain });
+    emit('prestige', { stars: gain, runSeconds });
     sfx('prestige'); buzz([30, 50, 30, 50, 80]);
     sparkles(L.doorX, FY + 10, 40, C_GOLD);
     save();
@@ -1090,7 +1100,7 @@ window.SR = window.SR || {};
     lastTs = ts;
     if (!(real >= 0)) real = 0;
     if (real > 0.25) { catchUp(real * timeScale); real = 0.016; }
-    else { state.stats.played += real; simulate(real * timeScale); }
+    else { state.stats.played += real; state.stats.runPlayed += real; simulate(real * timeScale); }
     if (pendingOffline) {
       const o = pendingOffline; pendingOffline = null;
       api.lastOffline = o;
@@ -1103,6 +1113,31 @@ window.SR = window.SR || {};
     updView(real);
     renderWorld(real);
     renderMain(real);
+  }
+
+  // ---------------------------------------------------------------- analytics
+  // GA4 events via GTM (deploy/gtm-sprout-rush-events.json). Built from the game's own events so
+  // nothing else has to know about it. Frequent things (buys, mastery) only report milestones.
+  const UPG_MILESTONES = [1, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 150, 200, 250, 300];
+  function setupAnalytics(fresh) {
+    const runMin = () => Math.round((state.stats.runPlayed || 0) / 60);
+    const unlockedN = () => D.CROPS.filter((c) => state.crops[c.id].unlocked).length;
+    on('unlock', (p) => track({ event: 'crop_unlock', crop: p.crop, crop_tier: D.CROPS.findIndex((c) => c.id === p.crop) + 1, run_minutes: runMin() }));
+    on('expand', () => { const d = derived(); track({ event: 'field_expand', field_step: d.fieldStep, field_plots: d.plots, run_minutes: runMin() }); });
+    on('buy', (p) => {
+      const prev = p.level - (p.count || 1);
+      if (p.id !== 'expand' && UPG_MILESTONES.some((m) => m > prev && m <= p.level)) track({ event: 'upgrade_buy', upgrade_id: p.id, upgrade_level: p.level, run_minutes: runMin() });
+    });
+    on('perk', (p) => track({ event: 'perk_buy', perk_id: p.id, perk_level: p.level }));
+    on('mastery', (p) => { if (p.level === 1 || p.level % 5 === 0) track({ event: 'mastery_up', crop: p.crop, mastery_level: p.level }); });
+    on('combo', (p) => { if (p.n >= 25) track({ event: 'combo_milestone', combo: p.n }); });
+    on('buff', (p) => track({ event: 'bee_catch', buff_id: p.id }));
+    on('offline', (p) => track({ event: 'offline_return', away_minutes: Math.round((p.away || p.seconds || 0) / 60) }));
+    on('setting', (p) => track({ event: 'setting_change', setting: p.key, setting_value: String(p.value) }));
+    on('prestige', (p) => track({ event: 'farm_sold', stars: p.stars, stars_total: state.starsEarned, farms_sold: state.stats.prestiges, run_minutes: Math.round((p.runSeconds || 0) / 60) }));
+    const d = derived();
+    track({ event: 'game_start', new_player: !!fresh, farms_sold: state.stats.prestiges, stars_total: state.starsEarned,
+      crops_unlocked: unlockedN(), field_plots: d.plots, farmhands: d.hands });
   }
 
   // ---------------------------------------------------------------- init
@@ -1135,6 +1170,7 @@ window.SR = window.SR || {};
     if (loaded.fresh) { seedStarter(); state.lastSave = Date.now(); }
     arReset(state.autoRate);
     scheduleBee();
+    setupAnalytics(loaded.fresh);
     if (SR.audio && typeof SR.audio.setEnabled === 'function') { try { SR.audio.setEnabled(state.settings.sound); } catch (e) { } }
     if (!loaded.fresh && state.lastSave > 0) {
       const away = (Date.now() - state.lastSave) / 1000;

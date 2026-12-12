@@ -59,4 +59,32 @@ In the Cloudflare Zero Trust dashboard, open the existing tunnel, then Public Ho
 
 ### Analytics
 
-`analytics.js` loads only the shared container `GTM-W5SZSFFV`. To add this site's own container, put its id in the marked spot in `analytics.js`.
+`analytics.js` loads only the shared container `GTM-W5SZSFFV`. To add this site's own container, put its id in the marked spot in `analytics.js` (before the shared one).
+
+`game.js` pushes these events to `window.dataLayer` (see `setupAnalytics`). Every push clears the other game keys, so values never leak from one event into the next. Frequent actions only report milestones:
+
+| Event | When | Parameters |
+|---|---|---|
+| `game_start` | every page load | `new_player`, `farms_sold`, `stars_total`, `crops_unlocked`, `field_plots`, `farmhands` |
+| `crop_unlock` | a new seed is bought | `crop`, `crop_tier` (1–12), `run_minutes` |
+| `field_expand` | the field grows | `field_step`, `field_plots`, `run_minutes` |
+| `upgrade_buy` | an upgrade reaches level 1, 5, 10, 15 … 300 (not Expand) | `upgrade_id`, `upgrade_level`, `run_minutes` |
+| `farm_sold` | prestige | `stars`, `stars_total`, `farms_sold`, `run_minutes` (length of the farm just sold) |
+| `perk_buy` | a star perk is bought | `perk_id`, `perk_level` |
+| `mastery_up` | a crop reaches mastery 1, 5, 10, 15 … | `crop`, `mastery_level` |
+| `combo_milestone` | a swipe combo hits 25, 50 or 100 | `combo` |
+| `bee_catch` | a lucky bee is tapped | `buff_id` (gold, grow, rush, windfall) |
+| `offline_return` | back after more than 60 s away | `away_minutes` |
+| `setting_change` | sound / vibration / calm toggled | `setting`, `setting_value` |
+
+`run_minutes` counts active play in the current farm (resets when it is sold).
+
+`deploy/gtm-sprout-rush-events.json` is a GTM container import that sends them to GA4. In GTM go to Admin → Import container, choose that file, pick a workspace and **Merge** (rename conflicting). Then open the `const - GA4 measurement ID` variable, set it to the Sprout Rush GA4 web stream ID, preview and publish. It adds:
+
+- **Google tag - Sprout Rush GA4** on all pages
+- **GA4 - Sprout Rush game events**, which sends the event name plus all parameters, fired by the **CE - Sprout Rush game events** trigger
+- a data layer variable for each parameter, and the measurement ID constant
+
+If you add an event or parameter in `game.js`, add it to `DL_KEYS` there and to the trigger regex / parameter table in GTM.
+
+To report on the parameters in GA4, register them under Admin → Custom definitions. Make `crop`, `upgrade_id`, `perk_id`, `buff_id`, `setting`, `setting_value` and `new_player` event-scoped custom dimensions, and `crop_tier`, `run_minutes`, `field_step`, `field_plots`, `upgrade_level`, `perk_level`, `mastery_level`, `combo`, `away_minutes`, `stars`, `stars_total`, `farms_sold`, `crops_unlocked` and `farmhands` custom metrics.
