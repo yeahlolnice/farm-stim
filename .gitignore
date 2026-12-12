@@ -1,0 +1,10 @@
+node_modules/
+# scratch test folders (tools/serve.js and tools/sim.js stay tracked)
+tools/art-preview/
+tools/core-test/
+tools/ui-test/
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

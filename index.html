@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4fa84a">
+<title>Sprout Rush</title>
+<meta name="description" content="Sprout Rush: a cute pixel-art idle farming game. Plant seeds, swipe to harvest, hire little farmhands and watch the coins pour in.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="analytics.js" async></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="data.js" defer></script>
+<script src="sprites.js" defer></script>
+<script src="audio.js" defer></script>
+<script src="game.js" defer></script>
+<script src="ui.js" defer></script>
+</head>
+<body>
+<div id="app">
+  <header id="hud" class="hud">
+    <div id="coinbox" class="coinbox">
+      <span id="coin-ico" class="coin-ico"></span>
+      <div class="coin-txt">
+        <div id="coins" class="coins">0</div>
+        <div id="persec" class="persec">+0/s</div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div id="stars-pill" class="stars-pill" hidden><span id="stars-ico" class="pill-ico"></span><span id="stars">0</span></div>
+      <button id="seed-chip" class="seed-chip" type="button" aria-label="Selected seed, open seeds"><span id="seed-ico" class="pill-ico"></span><span id="seed-name" class="seed-name">Carrot</span></button>
+      <button id="gear" class="btn gear" type="button" aria-label="Settings"><span id="gear-ico" class="pill-ico"></span></button>
+    </div>
+  </header>
+
+  <main id="stage" class="stage">
+    <canvas id="farm" aria-label="Your farm. Tap or swipe across plots to plant, boost and harvest."></canvas>
+    <div id="buffs" class="buffs" aria-live="polite"></div>
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+    <div id="hint" class="hint" hidden>Tap a plot to plant &middot; swipe to harvest!</div>
+  </main>
+
+  <div id="side" class="side">
+    <nav id="tabs" class="tabs" role="tablist" aria-label="Shop">
+      <button id="tab-farm" class="tab" type="button" role="tab" data-tab="farm" aria-controls="pane-farm" aria-selected="true"><span class="tab-ico"></span><span class="tab-label">Farm</span><i class="dot" hidden></i></button>
+      <button id="tab-seeds" class="tab" type="button" role="tab" data-tab="seeds" aria-controls="pane-seeds" aria-selected="false" tabindex="-1"><span class="tab-ico"></span><span class="tab-label">Seeds</span><i class="dot" hidden></i></button>
+      <button id="tab-stars" class="tab" type="button" role="tab" data-tab="stars" aria-controls="pane-stars" aria-selected="false" tabindex="-1"><span class="tab-ico"></span><span class="tab-label">Stars</span><i class="dot" hidden></i></button>
+    </nav>
+    <section id="panel" class="panel">
+      <div id="pane-farm" class="pane" role="tabpanel" aria-labelledby="tab-farm"></div>
+      <div id="pane-seeds" class="pane" role="tabpanel" aria-labelledby="tab-seeds" hidden></div>
+      <div id="pane-stars" class="pane" role="tabpanel" aria-labelledby="tab-stars" hidden></div>
+    </section>
+  </div>
+</div>
+<div id="modal-root" class="modal-root"></div>
+<noscript><p class="noscript">Sprout Rush needs JavaScript to grow its crops.</p></noscript>
+</body>
+</html>
