@@ -1,8 +1,8 @@
 // Google Tag Manager, loaded from this file so the CSP needs no inline script.
-// Loads the shared yeahlolnice.com container so the roll-up GA4 property sees this site too.
+// Sprout Rush's own container first, then the shared yeahlolnice.com container, so the roll-up GA4 property sees this site too.
 (function () {
   var ids = [
-    // TODO: add Sprout Rush's own GTM container id here, before the shared one, e.g. 'GTM-XXXXXXX',
+    'GTM-PTSPCPNG', // Sprout Rush's own container (game events -> its GA4 property)
     'GTM-W5SZSFFV' // shared yeahlolnice.com container
   ];
   var dataLayer = (window.dataLayer = window.dataLayer || []);

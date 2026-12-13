@@ -22,7 +22,7 @@ See `SPEC.md` for the full contract.
 | `sprites.js` | pixel art drawn from string maps |
 | `audio.js` | synthesized WebAudio sound effects |
 | `game.js` | state, saves, offline progress, simulation, farmhand AI, rendering, input |
-| `analytics.js` | loads Google Tag Manager (the shared yeahlolnice container; own container id goes in the marked spot) |
+| `analytics.js` | loads Google Tag Manager: Sprout Rush's own container GTM-PTSPCPNG, then the shared yeahlolnice container |
 | `favicon.svg` | pixel sprout icon |
 | `tools/serve.js` | local dev server |
 | `tools/sim.js` | pacing simulator |
@@ -59,7 +59,7 @@ In the Cloudflare Zero Trust dashboard, open the existing tunnel, then Public Ho
 
 ### Analytics
 
-`analytics.js` loads only the shared container `GTM-W5SZSFFV`. To add this site's own container, put its id in the marked spot in `analytics.js` (before the shared one).
+`analytics.js` loads Sprout Rush's own container `GTM-PTSPCPNG`, then the shared container `GTM-W5SZSFFV`.
 
 `game.js` pushes these events to `window.dataLayer` (see `setupAnalytics`). Every push clears the other game keys, so values never leak from one event into the next. Frequent actions only report milestones:
 
