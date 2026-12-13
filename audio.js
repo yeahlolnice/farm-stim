@@ -251,32 +251,63 @@
     }
   }
 
+  // Browsers only let audio start inside certain gestures, and which ones differs: iOS Safari wants
+  // touchend/click, Chrome on Android does not count a touch pointerdown. A refused resume() fails
+  // silently, so keep trying on every kind of gesture until the context is really running, and arm
+  // again whenever it stops (iOS "interrupted" after a call, a backgrounded tab, etc.).
+  var GESTURES = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click', 'keydown'];
+  var armed = false;
+  function arm() {
+    if (armed) return;
+    armed = true;
+    for (var i = 0; i < GESTURES.length; i++) window.addEventListener(GESTURES[i], unlock, { capture: true, passive: true });
+  }
+  function disarm() {
+    if (!armed) return;
+    armed = false;
+    for (var i = 0; i < GESTURES.length; i++) window.removeEventListener(GESTURES[i], unlock, { capture: true });
+  }
+  function running() { return !!ctx && ctx.state === 'running'; }
+
   function unlock() {
     try {
       if (!ensureCtx()) return;
-      if (ctx.state !== 'running' && ctx.resume) {
-        var p = ctx.resume();
-        if (p && p.catch) p.catch(function () {});
+      if (!ctx.__srWatch) {
+        ctx.__srWatch = true;
+        ctx.addEventListener('statechange', function () { if (running()) disarm(); else arm(); });
       }
-      if (!silentPlayed) {   // iOS: a started buffer inside the gesture fully unlocks audio
-        silentPlayed = true;
-        var b = ctx.createBuffer(1, 1, 22050);
-        var s = ctx.createBufferSource();
-        s.buffer = b;
-        s.connect(ctx.destination);
-        s.onended = function () { try { s.disconnect(); } catch (e) {} };
-        s.start(0);
+      if (running()) { disarm(); return; }
+      // iOS: starting a buffer inside the gesture is what actually unlocks output.
+      var b = ctx.createBuffer(1, 1, 22050);
+      var s = ctx.createBufferSource();
+      s.buffer = b;
+      s.connect(ctx.destination);
+      s.onended = function () { try { s.disconnect(); } catch (e) {} };
+      s.start(0);
+      silentPlayed = true;
+      if (ctx.resume) {
+        var p = ctx.resume();
+        if (p && p.then) p.then(function () { if (running()) disarm(); }, function () {});
       }
     } catch (e) { /* never throw */ }
   }
+  arm();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && ctx && !running()) arm(); });
 
   function play(name, opts) {
     try {
       if (!enabled || !ctx || !master) return;
       var fn = S[name];
       if (typeof fn !== 'function' || !Object.prototype.hasOwnProperty.call(S, name)) return;
-      if (ctx.state !== 'running') {            // e.g. iOS "interrupted" / tab resumed
-        if (ctx.resume) { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
+      if (!running()) {            // not unlocked yet, or iOS "interrupted" / tab resumed
+        arm();
+        if (ctx.resume) {
+          // The tap that unlocks audio is usually the tap that wants this sound: play it if the
+          // resume lands quickly, otherwise drop it so a burst of stale sounds never piles up.
+          var asked = Date.now();
+          var p = ctx.resume();
+          if (p && p.then) p.then(function () { if (running() && Date.now() - asked < 250) play(name, opts); }, function () {});
+        }
         return;
       }
       opts = opts || {};
@@ -308,6 +339,9 @@
     } catch (e) {}
   }
 
-  var api = { unlock: unlock, setEnabled: setEnabled, play: play, enabled: true };
+  // For debugging from the console: SR.audio.status()
+  function status() { return { context: ctx ? ctx.state : 'not created', enabled: enabled, waitingForGesture: armed }; }
+
+  var api = { unlock: unlock, setEnabled: setEnabled, play: play, status: status, enabled: true };
   SR.audio = api;
 })();
